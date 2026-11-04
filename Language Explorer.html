@@ -1,0 +1,639 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Language Explorer</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
+<script>window.D7=d3;</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/datamaps/0.5.9/datamaps.all.min.js"></script>
+<script>window.d3=window.D7;</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<style>
+:root{--bg:#fafaf7;--panel:#fff;--text:#1d1f23;--muted:#6b7078;--line:#c9ccd2;--chip:#eef0f3;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#14161a;--panel:#1d2025;--text:#e8eaed;--muted:#9aa0a6;--line:#464b54;--chip:#2a2e35;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#14161a;--panel:#1d2025;--text:#e8eaed;--muted:#9aa0a6;--line:#464b54;--chip:#2a2e35;color-scheme:dark}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--text);font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;overflow:hidden}
+#top{position:absolute;left:0;right:0;top:env(safe-area-inset-top,0px);z-index:5;padding:10px 12px;display:flex;flex-direction:column;gap:8px;pointer-events:none}
+#top>*{pointer-events:auto}
+.row{display:flex;gap:8px;align-items:center}
+h1{font-size:17px;margin:0;font-weight:650;white-space:nowrap}
+#q{flex:1;min-width:0;max-width:260px;padding:7px 11px;border-radius:20px;border:1px solid var(--line);background:var(--panel);color:var(--text);font-size:14px}
+#legend{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px;scrollbar-width:none}
+.chip{flex:none;display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:16px;background:var(--panel);border:1px solid var(--line);font-size:12px;cursor:pointer;color:var(--text)}
+.chip i{width:10px;height:10px;border-radius:50%;display:inline-block}
+.chip.off{opacity:.4}
+svg{width:100%;height:100%;display:block;touch-action:none}
+.link{stroke:var(--line);stroke-width:1}
+.link.contact{stroke-dasharray:3 3;opacity:.55}
+.node{cursor:pointer}
+.lab{font-size:11px;fill:var(--text);pointer-events:none;paint-order:stroke;stroke:var(--bg);stroke-width:3px}
+.lab.hub{font-weight:650;font-size:12px}
+#panel{position:absolute;right:12px;top:calc(96px + env(safe-area-inset-top,0px));width:320px;max-height:calc(100% - 120px - env(safe-area-inset-top,0px));overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;box-shadow:0 6px 24px rgba(0,0,0,.15);display:none;z-index:6}
+#panel h2{margin:0 0 2px;font-size:22px}
+.sub{color:var(--muted);font-size:12px;margin-bottom:12px}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
+.stat{background:var(--chip);border-radius:10px;padding:8px 10px}
+.stat b{display:block;font-size:17px}.stat span{font-size:11px;color:var(--muted)}
+h3{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:12px 0 6px;font-weight:600}
+.tags{display:flex;flex-wrap:wrap;gap:5px}
+.tag{padding:3px 9px;border-radius:12px;background:var(--chip);font-size:12px}
+.tag.btn{cursor:pointer;border:0;color:var(--text);font:inherit;font-size:12px}
+.ph{display:flex;justify-content:space-between;align-items:center;gap:8px;background:var(--chip);border-radius:10px;padding:8px 10px;margin-bottom:6px}.ph small{color:var(--muted);font-size:11px}.ph .t{font-size:17px}.sp{flex:none;width:38px;height:38px;border-radius:50%;border:1px solid var(--line);background:var(--panel);font-size:16px;cursor:pointer}.note{color:var(--muted);font-size:11px;margin-top:4px}
+.seg{display:flex;border:1px solid var(--line);border-radius:18px;overflow:hidden;flex:none}.seg button{border:0;background:var(--panel);color:var(--text);padding:6px 11px;font:inherit;font-size:13px;cursor:pointer}.seg button.on{background:var(--text);color:var(--bg)}
+#gc{display:none;position:absolute;inset:0;width:100%;height:100%;background:#050b16;cursor:grab;touch-action:none}body.gl h1{color:#eaf4ff}body.gl #hint{color:#9fb3c8}.sea{fill:var(--chip)}.grat{fill:none;stroke:var(--line);stroke-width:.4;opacity:.5}.ctry{stroke:var(--bg);stroke-width:.5;cursor:pointer;fill-opacity:.85}.ctry.none{fill:var(--line);fill-opacity:.35}.ctry.sel{stroke:var(--text);stroke-width:2}
+.cl{display:flex;flex-direction:column;gap:6px}.cl .tag.btn{display:flex;justify-content:space-between;padding:10px 12px;font-size:14px;border-radius:10px}
+@media (max-width:480px){h1{display:none}}
+.lseg{display:flex;border:1px solid var(--line);border-radius:18px;overflow:hidden;flex:none}.lseg button{border:0;background:var(--panel);color:var(--text);padding:6px 9px;font:inherit;font-size:13px;cursor:pointer}.lseg button.on{background:var(--text);color:var(--bg)}
+#x{position:absolute;right:10px;top:8px;border:0;background:none;color:var(--muted);font-size:22px;cursor:pointer}
+#hint{position:absolute;left:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));color:var(--muted);font-size:12px;pointer-events:none}
+@media (max-width:640px){
+ #panel{left:0;right:0;top:auto;bottom:0;width:auto;max-height:52%;border-radius:16px 16px 0 0;padding-bottom:calc(16px + env(safe-area-inset-bottom,0px))}
+ h1{font-size:15px}
+}
+</style>
+</head>
+<body>
+<div id="top">
+  <div class="row"><h1>Language Explorer</h1><input id="q" type="search" placeholder="Search a language…" autocomplete="off"><div class="seg"><button data-v="graph" class="on">Graph</button><button data-v="globe">Globe</button></div><div class="lseg"><button data-l="en" class="on">EN</button><button data-l="tr">TR</button></div></div>
+  <div id="legend"></div>
+</div>
+<svg id="svg"></svg>
+<canvas id="gc"></canvas>
+<div id="hint">Tap a language · drag to move · pinch or scroll to zoom</div>
+<div id="panel"><button id="x" aria-label="Close">×</button><div id="pc"></div></div>
+<script>
+const FAM={ie:["Indo-European","#5b8def"],st:["Sino-Tibetan","#e5534b"],aa:["Afro-Asiatic","#e8a33d"],nc:["Niger-Congo","#2fae78"],an:["Austronesian","#19b5c9"],dr:["Dravidian","#b765d3"],tk:["Turkic","#ee6a98"],ja:["Japonic","#9aa83a"],ko:["Koreanic","#ff8a5c"],ur:["Uralic","#7e7ae6"],ao:["Austroasiatic","#7cc043"],ta:["Tai-Kadai","#d4a017"],ot:["Isolates & others","#9aa0a6"],cr:["Creoles","#c9834a"],mo:["Mongolic","#58b09c"]};
+// code|name|family|branch|speakers (millions, L1+L2, approx.)|countries|fact
+const D=`en|English|ie|Germanic|1500|United States, United Kingdom, India, Nigeria, Canada, Australia, Pakistan, Philippines|Most widely spoken language worldwide when second-language speakers are counted.
+de|German|ie|Germanic|135|Germany, Austria, Switzerland, Liechtenstein, Luxembourg, Belgium|Capitalises all nouns and builds very long compound words.
+nl|Dutch|ie|Germanic|30|Netherlands, Belgium, Suriname|Closely related to Afrikaans, which grew out of 17th-century Dutch.
+sv|Swedish|ie|Germanic|13|Sweden, Finland|Uses pitch accent, giving words a musical lilt.
+da|Danish|ie|Germanic|6|Denmark, Greenland, Faroe Islands|Counts in twenties: fifty is “halvtreds”, short for “half-third times twenty”.
+no|Norwegian|ie|Germanic|5.5|Norway|Has two official written standards, Bokmål and Nynorsk, and is largely intelligible to Danish and Swedish speakers.
+es|Spanish|ie|Romance|560|Spain, Mexico, Colombia, Argentina, Peru, Chile and most of Latin America|Official in over 20 countries and the most spoken Romance language by native speakers.
+pt|Portuguese|ie|Romance|265|Brazil, Portugal, Angola, Mozambique, Cape Verde|Most speakers live in Brazil, far from its European origin.
+fr|French|ie|Romance|310|France, Canada, DR Congo, Côte d’Ivoire, Belgium, Switzerland, Senegal|Official in 29 countries; the fastest growing lingua franca is in Africa.
+it|Italian|ie|Romance|68|Italy, Switzerland, San Marino, Vatican City|Closest major descendant of Latin in vocabulary.
+ro|Romanian|ie|Romance|25|Romania, Moldova|A Romance language surrounded by Slavic neighbours, with Slavic loanwords.
+ru|Russian|ie|Slavic|255|Russia, Belarus, Kazakhstan, Kyrgyzstan, Ukraine|Written in Cyrillic; a common second language across former Soviet states.
+pl|Polish|ie|Slavic|40|Poland, Lithuania, Ukraine|Famous for consonant clusters such as “chrząszcz”.
+uk|Ukrainian|ie|Slavic|40|Ukraine, Poland, Moldova|Its vocabulary is closest to Belarusian and Polish.
+bg|Bulgarian|ie|Slavic|8|Bulgaria|Written in Cyrillic; unlike most Slavic languages it has no noun cases and attaches its definite article to the end of words.
+cs|Czech|ie|Slavic|11|Czech Republic, Slovakia|Gave English the word “robot”.
+sh|Serbo-Croatian|ie|Slavic|20|Serbia, Croatia, Bosnia and Herzegovina, Montenegro|One mutually intelligible language, written in both Latin and Cyrillic.
+el|Greek|ie|Hellenic|13|Greece, Cyprus|Documented for about 3,400 years with its own alphabet.
+hi|Hindi|ie|Indo-Aryan|610|India, Nepal, Fiji, fiji diaspora|Shares grammar with Urdu; the two are nearly identical in speech.
+ur|Urdu|ie|Indo-Aryan|230|Pakistan, India|Written in Perso-Arabic script and rich in Persian vocabulary.
+bn|Bengali|ie|Indo-Aryan|270|Bangladesh, India|Bangladesh’s language movement of 1952 is commemorated as International Mother Language Day.
+pa|Punjabi|ie|Indo-Aryan|150|Pakistan, India|One of very few Indo-European languages with lexical tone.
+mr|Marathi|ie|Indo-Aryan|99|India (Maharashtra)|Written in Devanagari with a literary tradition over 800 years old.
+fa|Persian|ie|Iranian|130|Iran, Afghanistan, Tajikistan|Lingua franca of many courts across Central and South Asia.
+ps|Pashto|ie|Iranian|60|Afghanistan, Pakistan|Has ergative grammar and a rich oral poetry tradition.
+ku|Kurdish|ie|Iranian|30|Türkiye, Iraq, Iran, Syria|A dialect continuum spread across four countries with no single state.
+ga|Irish|ie|Celtic|1.8|Ireland|First official language of Ireland, spoken daily by under 200,000 people.
+cy|Welsh|ie|Celtic|0.9|Wales|One of the few Celtic languages with growing numbers of learners.
+hy|Armenian|ie|Armenian|7|Armenia, Georgia, Iran, Russia, diaspora|Has its own alphabet, created in 405 CE.
+sq|Albanian|ie|Albanian|7.5|Albania, Kosovo, North Macedonia|Forms its own branch of Indo-European with no close relatives.
+zh|Mandarin|st|Sinitic|1140|China, Taiwan, Singapore|Most native speakers of any language; written with thousands of characters.
+yue|Cantonese|st|Sinitic|85|China (Guangdong), Hong Kong, Macau|Has about six to nine tones and a vibrant written form in Hong Kong.
+my|Burmese|st|Tibeto-Burman|43|Myanmar|Written in a round script derived from Indian scripts.
+bo|Tibetan|st|Tibeto-Burman|6|China (Tibet), India, Nepal, Bhutan|Preserves one of the oldest written traditions in the region.
+ar|Arabic|aa|Semitic|380|Egypt, Saudi Arabia, Algeria, Iraq, Morocco, Sudan and 20+ others|Spoken varieties differ so much that they are often mutually unintelligible.
+he|Hebrew|aa|Semitic|9|Israel|Revived as an everyday spoken language in the late 19th century.
+am|Amharic|aa|Semitic|57|Ethiopia|Uses the Ge’ez script, in which each symbol is a consonant–vowel pair.
+ha|Hausa|aa|Chadic|80|Nigeria, Niger, Ghana, Cameroon|Major trade language of West Africa, long written in Arabic script.
+so|Somali|aa|Cushitic|25|Somalia, Ethiopia, Djibouti, Kenya|Has a strong oral poetry tradition; written in Latin since 1972.
+zgh|Tamazight|aa|Berber|30|Morocco, Algeria, Libya|Written in the ancient Tifinagh script.
+sw|Swahili|nc|Bantu|200|Tanzania, Kenya, Uganda, DR Congo|Bantu grammar with many Arabic loanwords; a lingua franca of East Africa.
+yo|Yoruba|nc|Volta-Niger|50|Nigeria, Benin, Togo|A tonal language with a rich praise-poetry tradition.
+ig|Igbo|nc|Volta-Niger|45|Nigeria|Tonal, with vowel harmony shaping word forms.
+zu|Zulu|nc|Bantu|28|South Africa, Lesotho, Eswatini|Includes click consonants borrowed from neighbouring Khoisan languages.
+sn|Shona|nc|Bantu|15|Zimbabwe, Zambia, Mozambique|Known for its mbira music traditions and noun class system.
+id|Indonesian|an|Malayo-Polynesian|199|Indonesia, East Timor|A standardised form of Malay used by over 270 million people as a national language.
+ms|Malay|an|Malayo-Polynesian|77|Malaysia, Brunei, Singapore|Historic trade lingua franca of Southeast Asian ports.
+tl|Tagalog|an|Malayo-Polynesian|83|Philippines|Basis of Filipino; contains many Spanish loanwords.
+jv|Javanese|an|Malayo-Polynesian|82|Indonesia (Java)|Has speech levels that change with the social status of the listener.
+mg|Malagasy|an|Malayo-Polynesian|25|Madagascar|Closest relatives are in Borneo, 7,000 km away across the Indian Ocean.
+ta|Tamil|dr|Dravidian|86|India, Sri Lanka, Singapore, Malaysia|Classical language with literature over 2,000 years old.
+te|Telugu|dr|Dravidian|96|India (Andhra Pradesh, Telangana)|Nearly all words end in vowels, giving it a distinct sound.
+kn|Kannada|dr|Dravidian|59|India (Karnataka)|Has one of the oldest literary traditions in India.
+ml|Malayalam|dr|Dravidian|38|India (Kerala)|Has one of the largest alphabets, with around 50 letters.
+tr|Turkish|tk|Oghuz|90|Türkiye, Cyprus, Germany (diaspora)|Agglutinative: one word can carry an entire sentence’s worth of suffixes.
+az|Azerbaijani|tk|Oghuz|33|Azerbaijan, Iran|Spoken by more people in Iran than in Azerbaijan itself.
+uz|Uzbek|tk|Karluk|35|Uzbekistan, Afghanistan, Tajikistan|Switched between Arabic, Latin and Cyrillic scripts in the 20th century.
+kk|Kazakh|tk|Kipchak|22|Kazakhstan, China, Mongolia|Moving from Cyrillic towards a Latin alphabet.
+tk|Turkmen|tk|Oghuz|7|Turkmenistan, Iran, Afghanistan|Official language of Turkmenistan; it moved from Cyrillic to a Latin alphabet after 1991.
+ja|Japanese|ja||125|Japan|Mixes three scripts: kanji, hiragana and katakana.
+ko|Korean|ko||82|South Korea, North Korea, China|Hangul, invented in 1443, is a featural alphabet designed for easy learning.
+hu|Hungarian|ur|Ugric|14|Hungary, Romania, Slovakia, Serbia|Has about 18 grammatical cases and no grammatical gender.
+fi|Finnish|ur|Finnic|5.5|Finland, Sweden|Has 15 cases and phonetic spelling.
+et|Estonian|ur|Finnic|1.1|Estonia|Close to Finnish, with three distinct vowel lengths.
+vi|Vietnamese|ao||97|Vietnam|Has six tones and uses a Latin script created by missionaries.
+km|Khmer|ao||17|Cambodia|Has one of the largest alphabets in the world, with 74 symbols.
+th|Thai|ta|Tai|61|Thailand|A tonal language with five tones and its own script.
+lo|Lao|ta|Tai|30|Laos, Thailand|Mutually intelligible to a degree with Thai.
+eu|Basque|ot||0.75|Spain, France|A language isolate: unrelated to any other living language.
+ka|Georgian|ot|Kartvelian|3.7|Georgia|Has its own unique alphabet with 33 letters.
+qu|Quechua|ot|Andean|8|Peru, Bolivia, Ecuador, Colombia|The language of the Inca Empire, spoken across the Andes.
+gn|Guaraní|ot|Tupian|6|Paraguay, Brazil, Argentina, Bolivia|An official language of Paraguay spoken by most of the population.
+nah|Nahuatl|ot|Uto-Aztecan|1.7|Mexico|Gave English “chocolate”, “tomato” and “avocado”.
+nv|Navajo|ot|Na-Dené|0.17|United States (Southwest)|Used as an unbroken code by Marine code talkers in World War II.
+tn|Tswana|nc|Bantu|8|Botswana, South Africa, Namibia|The national language of Botswana; the currency, the pula, is named after its word for “rain”.
+sg|Sango|nc|Ubangian|5|Central African Republic|A trade language based on Ngbandi that became the national language; most people speak it as a second language.
+zdj|Comorian|nc|Bantu|1.2|Comoros, Mayotte|Closely related to Swahili and traditionally written in Arabic script.
+ti|Tigrinya|aa|Semitic|9|Eritrea, Ethiopia|Written in the Ge’ez script, which it shares with Amharic.
+wo|Wolof|nc|Senegambian|12|Senegal, Gambia, Mauritania|The everyday lingua franca of Senegal, spoken by most people there whatever their ethnic group.
+ny|Chewa|nc|Bantu|14|Malawi, Zambia, Mozambique, Zimbabwe|Called Chichewa in Malawi and Nyanja in Zambia; it is the national language of Malawi.
+af|Afrikaans|ie|Germanic|18|South Africa, Namibia, Botswana|One of the youngest Germanic languages, formed from Dutch in southern Africa.
+tpi|Tok Pisin|cr|English-based|5|Papua New Guinea|An English-based creole and national language of a country with over 800 languages; the name comes from “talk pidgin”.
+gcr|Guianese Creole|cr|French-based|0.3|French Guiana|A French-based creole that is the everyday lingua franca of French Guiana alongside French.
+srn|Sranan Tongo|cr|English-based|1.2|Suriname, French Guiana|The everyday lingua franca of Suriname; its name means “Suriname tongue”.
+mn|Mongolian|mo||6|Mongolia, China (Inner Mongolia)|Has its own traditional script written in vertical lines; Mongolia now uses Cyrillic, while Inner Mongolia keeps the old script.
+lv|Latvian|ie|Baltic|1.7|Latvia|One of only two surviving Baltic languages, together with Lithuanian.`;
+// code|hello|how are you|thank you|speech language tag
+const PH={};
+`en|Hello|How are you?|Thank you|en-US
+de|Hallo|Wie geht es dir?|Danke|de-DE
+nl|Hallo|Hoe gaat het?|Dank je|nl-NL
+sv|Hej|Hur mår du?|Tack|sv-SE
+da|Hej|Hvordan har du det?|Tak|da-DK
+no|Hei|Hvordan har du det?|Takk|nb-NO
+es|Hola|¿Cómo estás?|Gracias|es-ES
+pt|Olá|Como vai você?|Obrigado|pt-BR
+fr|Bonjour|Comment allez-vous ?|Merci|fr-FR
+it|Ciao|Come stai?|Grazie|it-IT
+ro|Salut|Ce mai faci?|Mulțumesc|ro-RO
+ru|Привет|Как дела?|Спасибо|ru-RU
+pl|Cześć|Jak się masz?|Dziękuję|pl-PL
+uk|Привіт|Як справи?|Дякую|uk-UA
+bg|Здравей|Как си?|Благодаря|bg-BG
+tn|Dumela|O tsogile jang?|Ke a leboga|tn
+sg|Bara mo|Mo yeke nzoni?|Singila|sg
+zdj|Djambo|Hali gani?|Barakala|zdj
+ti|ሰላም|ከመይ ኣለኻ?|የቐንየለይ|ti
+wo|Salaam maalekum|Nanga def?|Jërëjëf|wo
+ny|Moni|Muli bwanji?|Zikomo|ny
+af|Hallo|Hoe gaan dit?|Dankie|af-ZA
+tpi|Halo|Yu stap gut?|Tenkyu|tpi
+gcr|Bonjou|Sa ka fèt?|Mèsi|gcr
+srn|Odi|Fa waka?|Tangi|srn
+mn|Сайн уу|Сайн байна уу?|Баярлалаа|mn-MN
+lv|Sveiki|Kā jums klājas?|Paldies|lv-LV
+cs|Ahoj|Jak se máš?|Děkuji|cs-CZ
+sh|Zdravo|Kako si?|Hvala|hr-HR
+el|Γεια σου|Τι κάνεις;|Ευχαριστώ|el-GR
+hi|नमस्ते|आप कैसे हैं?|धन्यवाद|hi-IN
+ur|السلام علیکم|آپ کیسے ہیں؟|شکریہ|ur-PK
+bn|নমস্কার|আপনি কেমন আছেন?|ধন্যবাদ|bn-BD
+pa|ਸਤ ਸ੍ਰੀ ਅਕਾਲ|ਤੁਸੀਂ ਕਿਵੇਂ ਹੋ?|ਧੰਨਵਾਦ|pa-IN
+mr|नमस्कार|तुम्ही कसे आहात?|धन्यवाद|mr-IN
+fa|سلام|حال شما چطور است؟|ممنون|fa-IR
+ps|سلام|ته څنګه یې؟|مننه|ps-AF
+ku|Silav|Tu çawa yî?|Spas|ku
+ga|Dia dhuit|Conas atá tú?|Go raibh maith agat|ga-IE
+cy|Helo|Sut wyt ti?|Diolch|cy-GB
+hy|Բարև|Ինչպե՞ս ես|Շնորհակալություն|hy-AM
+sq|Përshëndetje|Si je?|Faleminderit|sq-AL
+zh|你好|你好吗？|谢谢|zh-CN
+yue|你好|你好嗎？|多謝|zh-HK
+my|မင်္ဂလာပါ|နေကောင်းလား။|ကျေးဇူးတင်ပါတယ်|my-MM
+bo|བཀྲ་ཤིས་བདེ་ལེགས།|ཁྱེད་རང་ཇི་ཡོད།|ཐུགས་རྗེ་ཆེ།|bo
+ar|مرحبا|كيف حالك؟|شكرا|ar-SA
+he|שלום|מה שלומך?|תודה|he-IL
+am|ሰላም|እንዴት ነህ?|አመሰግናለሁ|am-ET
+ha|Sannu|Yaya kake?|Na gode|ha
+so|Salaan|Sidee tahay?|Mahadsanid|so-SO
+zgh|Azul|Manzakin?|Tanmirt|zgh
+sw|Habari|Habari yako?|Asante|sw-KE
+yo|Báwo|Báwo ni?|Ẹ ṣé|yo
+ig|Ndewo|Kedu ka ị mere?|Daalụ|ig
+zu|Sawubona|Unjani?|Ngiyabonga|zu-ZA
+sn|Mhoro|Makadii?|Ndatenda|sn
+id|Halo|Apa kabar?|Terima kasih|id-ID
+ms|Helo|Apa khabar?|Terima kasih|ms-MY
+tl|Kumusta|Kumusta ka?|Salamat|fil-PH
+jv|Halo|Piye kabare?|Matur nuwun|jv-ID
+mg|Salama|Manao ahoana ianao?|Misaotra|mg
+ta|வணக்கம்|நீங்கள் எப்படி இருக்கிறீர்கள்?|நன்றி|ta-IN
+te|నమస్కారం|మీరు ఎలా ఉన్నారు?|ధన్యవాదాలు|te-IN
+kn|ನಮಸ್ಕಾರ|ನೀವು ಹೇಗಿದ್ದೀರಿ?|ಧನ್ಯವಾದಗಳು|kn-IN
+ml|നമസ്കാരം|സുഖമാണോ?|നന്ദി|ml-IN
+tr|Merhaba|Nasılsın?|Teşekkür ederim|tr-TR
+az|Salam|Necəsən?|Təşəkkür edirəm|az-AZ
+uz|Salom|Yaxshimisiz?|Rahmat|uz-UZ
+kk|Сәлем|Қалайсың?|Рахмет|kk-KZ
+tk|Salam|Nähili?|Sag bol|tk-TM
+ja|こんにちは|お元気ですか？|ありがとう|ja-JP
+ko|안녕하세요|어떻게 지내세요?|감사합니다|ko-KR
+hu|Szia|Hogy vagy?|Köszönöm|hu-HU
+fi|Hei|Mitä kuuluu?|Kiitos|fi-FI
+et|Tere|Kuidas läheb?|Aitäh|et-EE
+vi|Xin chào|Bạn khỏe không?|Cảm ơn|vi-VN
+km|សួស្តី|សុខសប្បាយជាទេ?|អរគុណ|km-KH
+th|สวัสดี|สบายดีไหม|ขอบคุณ|th-TH
+lo|ສະບາຍດີ|ສະບາຍດີບໍ?|ຂອບໃຈ|lo-LA
+eu|Kaixo|Zer moduz?|Eskerrik asko|eu-ES
+ka|გამარჯობა|როგორ ხარ?|გმადლობთ|ka-GE
+qu|Allillanchu|Imaynallan kachkanki?|Sulpayki|qu
+gn|Maitei|Mba’éichapa reiko?|Aguyje|gn
+nah|Niltze|Quen tinemi?|Tlazohcamati|nah
+nv|Yá’át’ééh|Haash nilį́?|Ahéhee’|nv`.split("\n").forEach(l=>{const [c,a,b,t,v]=l.split("|");PH[c]={v,p:[["Hello",a],["How are you?",b],["Thank you",t]]}});
+function phr(n){const x=PH[n.id];if(!x)return"";return `<h3>${L2(`Say it in ${n.name}`,`Nasıl söylenir: ${n.name}`)}</h3>`+x.p.map(([e,t])=>`<div class="ph"><div><small>${L2(e,PLTR[e])}</small><div class="t">${t}</div></div><button class="sp" data-say="${t}" data-lang="${x.v}" aria-label="Play ${e}">🔊</button></div>`).join("")+`<div class="note" id="vn">${L2("Simple standard phrasings; wording varies by region and formality.","Basit ve standart ifadeler; söyleyiş bölgeye ve resmiyet düzeyine göre değişir.")}</div>`}
+function say(t,l){const s=window.speechSynthesis,vn=document.getElementById("vn");if(!s){vn.textContent=L2("Speech is not supported in this browser.","Bu tarayıcı konuşmayı desteklemiyor.");return}s.cancel();const vs=s.getVoices(),L=l.toLowerCase().replace("_","-"),v=vs.find(x=>x.lang.toLowerCase().replace("_","-")==L)||vs.find(x=>x.lang.toLowerCase().slice(0,2)==L.slice(0,2));if(!v){vn.textContent=L2("No voice for this language is installed on your device, so it can’t be read aloud here.","Cihazınızda bu dil için ses yüklü değil, bu yüzden sesli okunamıyor.");return}vn.textContent="";const u=new SpeechSynthesisUtterance(t);u.voice=v;u.lang=v.lang;s.speak(u)}
+if(window.speechSynthesis)speechSynthesis.getVoices();
+const CONTACT="bg-ru,bg-tr,bg-el,da-de,no-da,tk-ru,tk-fa,tk-tr,tk-uz,en-fr,en-hi,en-tl,en-sw,es-tl,es-qu,es-gn,es-nah,es-ar,pt-sw,fr-ar,fr-vi,fr-zgh,ar-fa,ar-ur,ar-tr,ar-sw,ar-ha,ar-so,ar-ms,ar-id,ar-am,fa-ur,fa-hi,fa-tr,fa-ku,tr-ku,tr-az,tr-el,ru-uz,ru-kk,ru-uk,ru-ka,ru-hy,zh-ja,zh-ko,zh-vi,zh-yue,zh-bo,ja-ko,nl-id,nl-zu,hu-de,fi-sv,de-pl,de-cs,hi-ta,hi-mr,ta-ms,jv-id,ms-id,ms-tl,sh-hu,sq-el,th-km,th-lo,en-ga,en-cy,en-yo,en-ig,fr-mg,ro-hu,ka-hy,en-de,hi-ur,ur-pa".split(",");
+
+const nodes=[],links=[],byId={};
+const add=n=>{byId[n.id]=n;nodes.push(n);return n};
+for(const k in FAM)add({id:"f:"+k,type:"fam",fam:k,name:FAM[k][0],r:14});
+D.split("\n").forEach(l=>{
+  const [id,name,fam,br,sp,co,fact]=l.split("|");
+  if(br&&!byId["b:"+fam+br])add({id:"b:"+fam+br,type:"br",fam,name:br,key:br,r:7}),links.push({source:"f:"+fam,target:"b:"+fam+br,d:70,s:.9});
+  const n=add({id,type:"lang",fam,branch:br,name,sp:+sp,co,fact,r:4+Math.sqrt(+sp)*.55});
+  links.push({source:br?"b:"+fam+br:"f:"+fam,target:id,d:36,s:.8});
+});
+const langs=nodes.filter(n=>n.type=="lang").sort((a,b)=>b.sp-a.sp);
+langs.forEach((n,i)=>n.rank=i+1);
+CONTACT.forEach(c=>{const [a,b]=c.split("-");if(byId[a]&&byId[b])links.push({source:a,target:b,d:200,s:.006,contact:1})});
+const nb={};nodes.forEach(n=>nb[n.id]=new Set());
+links.forEach(l=>{nb[l.source].add(l.target);nb[l.target].add(l.source)});
+const col=n=>FAM[n.fam][1];
+const fmt=m=>{const tr=LG=="tr",s=m>=1000?(m/1000).toFixed(2).replace(/0$/,"")+(tr?" milyar":" billion"):m>=1?(m>=100?Math.round(m):m)+(tr?" milyon":" million"):Math.round(m*1000)+(tr?" bin":" thousand");return tr?s.replace(".",","):s};
+
+const svg=d3.select("#svg"),g=svg.append("g");
+const lg=g.append("g").selectAll("line").data(links).join("line").attr("class",d=>"link"+(d.contact?" contact":""));
+const ng=g.append("g").selectAll("g").data(nodes).join("g").attr("class","node");
+ng.append("circle").attr("r",d=>d.r).attr("fill",col).attr("fill-opacity",d=>d.type=="br"?.55:d.type=="fam"?1:.9).attr("stroke",d=>d.type=="fam"?"var(--text)":"var(--bg)").attr("stroke-width",d=>d.type=="fam"?2:1);
+const lab=ng.append("text").attr("class",d=>"lab"+(d.type=="lang"?"":" hub")).attr("dy",d=>-d.r-3).attr("text-anchor","middle").text(d=>d.name);
+
+const W=()=>innerWidth,H=()=>innerHeight;
+let tk=0,userZ=false;
+function slots(){const ks=Object.keys(FAM),r=ks.map(k=>28+20*Math.sqrt(nodes.filter(n=>n.fam==k&&n.type=="lang").length)),S=d3.sum(r),R=S*2*1.12/(2*Math.PI),cx=W()/2,cy=H()/2;let a=-Math.PI/2;ks.forEach((k,i)=>{const s=r[i]/S*2*Math.PI,m=a+s/2;a+=s;const h=byId["f:"+k];h.tx=cx+Math.cos(m)*R;h.ty=cy+Math.sin(m)*R})}
+slots();
+nodes.forEach((n,i)=>{const h=byId["f:"+n.fam],cx=W()/2,cy=H()/2;n.x=cx+(h.tx-cx)*.12+Math.cos(i*2.4)*(3+i*.4);n.y=cy+(h.ty-cy)*.12+Math.sin(i*2.4)*(3+i*.4)});
+function fitView(ms){let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;nodes.forEach(n=>{if(isFinite(n.x)&&isFinite(n.y)){x0=Math.min(x0,n.x-n.r);x1=Math.max(x1,n.x+n.r);y0=Math.min(y0,n.y-n.r);y1=Math.max(y1,n.y+n.r)}});if(x1<=x0||y1<=y0)return;const w=W(),h=H(),top=96,pad=28,s=Math.max(.15,Math.min(2,(w-2*pad)/(x1-x0),(h-top-pad)/(y1-y0)));svg.transition().duration(ms).call(zoom.transform,d3.zoomIdentity.translate(w/2-s*(x0+x1)/2,top+(h-top-pad)/2-s*(y0+y1)/2).scale(s))}
+const sim=d3.forceSimulation(nodes)
+ .force("link",d3.forceLink(links).id(d=>d.id).distance(d=>d.d).strength(d=>d.s))
+ .force("charge",d3.forceManyBody().strength(d=>d.type=="fam"?-500:d.type=="br"?-160:-45))
+ .force("collide",d3.forceCollide(d=>d.r+4))
+ .force("x",d3.forceX(d=>d.type=="fam"?d.tx:W()/2).strength(d=>d.type=="fam"?.3:.012)).force("y",d3.forceY(d=>d.type=="fam"?d.ty:H()/2).strength(d=>d.type=="fam"?.3:.012))
+ .force("coh",a=>{nodes.forEach(n=>{if(n.type!="fam"){const h=byId["f:"+n.fam];n.vx+=(h.x-n.x)*.05*a;n.vy+=(h.y-n.y)*.05*a}})}).alphaDecay(.018)
+ .on("tick",()=>{if(++tk==70&&!userZ)fitView(600);lg.attr("x1",d=>d.source.x).attr("y1",d=>d.source.y).attr("x2",d=>d.target.x).attr("y2",d=>d.target.y);ng.attr("transform",d=>`translate(${d.x},${d.y})`)});
+sim.on("end",()=>{if(!userZ)fitView(700)});
+ng.call(d3.drag().on("start",(e,d)=>{userZ=true;if(!e.active)sim.alphaTarget(.3).restart();d.fx=d.x;d.fy=d.y}).on("drag",(e,d)=>{d.fx=e.x;d.fy=e.y}).on("end",(e,d)=>{if(!e.active)sim.alphaTarget(0);d.fx=d.fy=null}));
+let k=1,sel=null;const hidden=new Set();
+const zoom=d3.zoom().scaleExtent([.15,5]).on("zoom",e=>{if(e.sourceEvent)userZ=true;g.attr("transform",e.transform);k=e.transform.k;labels()});
+svg.call(zoom).on("dblclick.zoom",null);
+
+function labels(){lab.style("display",d=>{
+  if(hidden.has(d.fam))return "none";
+  if(d.type!="lang"||k>1.7||(sel&&(d===sel||nb[sel.id].has(d.id)))||d.sp>60)return null;return "none"})}
+function paint(){
+  const act=sel?new Set([sel.id,...nb[sel.id]]):null;
+  ng.style("opacity",d=>hidden.has(d.fam)?.04:act?(act.has(d.id)?1:.15):1);
+  lg.style("opacity",d=>hidden.has(d.source.fam)||hidden.has(d.target.fam)?.02:act?(d.source===sel||d.target===sel?1:.06):null);
+  ng.select("circle").attr("stroke",d=>d===sel?"var(--text)":d.type=="fam"?"var(--text)":"var(--bg)").attr("stroke-width",d=>d===sel?3:d.type=="fam"?2:1);
+  labels();
+}
+function select(n,focus,back){backC=back||null;gsel=back||null;if(!n)hl=null;if(gp)gpaint();
+  sel=n;paint();
+  const pc=document.getElementById("pc"),p=document.getElementById("panel");
+  if(!n){p.style.display="none";return}
+  p.style.display="block";
+  const f=FAM[n.fam];let h="";
+  if(n.type=="lang"){
+    const contacts=[...nb[n.id]].map(i=>byId[i]).filter(m=>m.type=="lang");
+    const sibs=n.branch?langs.filter(m=>m.branch==n.branch&&m.fam==n.fam&&m!==n).length:0;
+    h=`${backC?`<button class="tag btn" id="bk">← ${cname(backC)}</button>`:""}<h2>${n.name}</h2><div class="sub"><span style="color:${col(n)}">●</span> ${f[0]}${n.branch?" › "+bn(n.branch):L2(" (no further branch)"," (alt dal yok)")}</div>
+    <div class="stats"><div class="stat"><b>${fmt(n.sp)}</b><span>${L2("speakers (incl. second language)","konuşur (ikinci dil dahil)")}</span></div><div class="stat"><b>#${n.rank}</b><span>${L2(`of ${langs.length} on this map`,`haritadaki ${langs.length} dil içinde`)}</span></div></div>
+    <h3>${L2("Spoken in","Konuşulduğu yerler")}</h3><div class="tags">${(LC[n.id]?LC[n.id].map(cname):n.co.split(", ")).map(c=>`<span class="tag">${c}</span>`).join("")}</div>
+    <h3>${L2("Did you know","Biliyor muydunuz?")}</h3><div>${n.fact}</div>${phr(n)}${LC[n.id]?`<h3>${L2("On the globe","Küre üzerinde")}</h3><button class="tag btn" id="sg">🌍 ${L2(`Show ${LC[n.id].length} countries`,`${LC[n.id].length} ülkeyi göster`)}</button>`:""}
+    <h3>${L2(`Linked languages (${contacts.length})`,`Bağlantılı diller (${contacts.length})`)}</h3><div class="tags">${contacts.map(m=>`<button class="tag btn" data-id="${m.id}" style="border-left:3px solid ${col(m)}">${m.name}</button>`).join("")}</div>`;
+  }else{
+    const ls=langs.filter(m=>n.type=="fam"?m.fam==n.fam:m.fam==n.fam&&m.branch==n.key);
+    const tot=ls.reduce((s,m)=>s+m.sp,0);
+    h=`<h2>${n.name}</h2><div class="sub"><span style="color:${col(n)}">●</span> ${n.type=="fam"?L2("Language family","Dil ailesi"):f[0]+" › "+L2("branch","dal")}</div>
+    <div class="stats"><div class="stat"><b>${ls.length}</b><span>${L2("languages on map","haritadaki dil")}</span></div><div class="stat"><b>${fmt(tot)}</b><span>${L2("combined speakers","toplam konuşur")}</span></div></div>
+    <h3>${L2("Languages","Diller")}</h3><div class="tags">${ls.map(m=>`<button class="tag btn" data-id="${m.id}" style="border-left:3px solid ${col(m)}">${m.name}</button>`).join("")}</div>`;
+  }
+  pc.innerHTML=h;pc.querySelectorAll("[data-say]").forEach(b=>b.onclick=()=>say(b.dataset.say,b.dataset.lang));const bk=pc.querySelector("#bk"),sg=pc.querySelector("#sg");if(bk){const c=backC;bk.onclick=()=>showCountry(c)}if(sg)sg.onclick=()=>showOnGlobe(n);
+  pc.querySelectorAll("[data-id]").forEach(b=>b.onclick=()=>select(byId[b.dataset.id],true));
+  if(focus&&view=="graph"&&n.x!=null){const t=d3.zoomIdentity.translate(W()*(W()>640?.35:.5)-n.x*1.6,H()*(W()>640?.5:.3)-n.y*1.6).scale(1.6);svg.transition().duration(600).call(zoom.transform,t)}
+}
+ng.on("click",(e,d)=>{e.stopPropagation();select(d)});
+svg.on("click",()=>select(null));
+document.getElementById("x").onclick=()=>select(null);
+
+const leg=document.getElementById("legend");
+for(const key in FAM){const c=document.createElement("button");c.className="chip";c.innerHTML=`<i style="background:${FAM[key][1]}"></i>${FAM[key][0]}`;
+  c.onclick=()=>{hidden.has(key)?hidden.delete(key):hidden.add(key);c.classList.toggle("off");paint();gpaint()};leg.appendChild(c)}
+const q=document.getElementById("q");
+q.addEventListener("input",()=>{const v=q.value.trim();if(!v)return;const a=s=>s.toLocaleLowerCase(LG),b=s=>s.toLowerCase(),m=langs.find(n=>a(n.name).startsWith(a(v))||b(n.en||n.name).startsWith(b(v)))||langs.find(n=>a(n.name).includes(a(v))||b(n.en||n.name).includes(b(v)));if(m)select(m,true)});
+q.addEventListener("keydown",e=>{if(e.key=="Enter")q.blur()});
+addEventListener("resize",()=>{slots();sim.alpha(.3).restart()});
+svg.call(zoom.transform,d3.zoomIdentity.translate(W()*.1,H()*.1).scale(.8));
+
+// ---------- Globe view ----------
+const ISO=`en:US GB IE CA AU NZ IN PK NG GH KE UG ZA PH SG ZW ZM TZ JM GY LR SL GM MW BW NA SC SS FK PG
+de:DE AT CH LU BE
+nl:NL BE SR
+sv:SE FI
+da:DK GL
+no:NO
+es:ES MX CO AR PE VE CL EC GT CU BO DO HN PY SV NI CR PA UY GQ
+pt:BR PT AO MZ CV GW ST TL
+fr:FR CA BE CH CD CI SN ML BF NE TG BJ MG CM GA CG HT DJ BI RW GN TD LU DZ MA TN SC KM GF
+it:IT CH
+ro:RO MD
+ru:RU BY KZ KG UA TJ LV
+pl:PL LT
+uk:UA PL MD
+bg:BG
+cs:CZ SK
+sh:RS HR BA ME
+el:GR CY
+hi:IN NP FJ MU
+ur:PK IN
+bn:BD IN
+pa:PK IN
+mr:IN
+fa:IR AF TJ
+ps:AF PK
+ku:TR IQ IR SY
+ga:IE
+cy:GB
+hy:AM GE IR
+sq:AL XK MK
+zh:CN TW SG MY
+yue:CN HK MO
+my:MM
+bo:CN IN NP BT
+ar:EG SA DZ IQ MA SD YE SY TN JO LY LB AE OM KW QA BH PS MR SO DJ TD KM EH SS ER
+he:IL
+am:ET
+ha:NG NE GH CM
+so:SO ET DJ KE XS
+zgh:MA DZ LY
+sw:TZ KE UG CD RW BI
+yo:NG BJ TG
+ig:NG
+zu:ZA LS SZ
+sn:ZW ZM MZ
+id:ID TL
+ms:MY BN SG
+tl:PH
+jv:ID
+mg:MG
+ta:IN LK SG MY
+te:IN
+kn:IN
+ml:IN
+tr:TR CY DE XC
+az:AZ IR
+uz:UZ AF TJ
+kk:KZ CN MN
+tk:TM AF IR
+ja:JP
+ko:KR KP CN
+hu:HU RO SK RS
+fi:FI SE
+et:EE
+vi:VN
+km:KH
+th:TH LA
+lo:LA TH
+eu:ES FR
+ka:GE
+qu:PE BO EC CO
+gn:PY BR AR BO
+nah:MX
+nv:US
+tn:BW ZA
+sg:CF
+zdj:KM
+ti:ER ET
+wo:SN GM MR
+ny:MW ZM MZ ZW
+af:ZA NA BW
+tpi:PG
+gcr:GF
+srn:SR GF
+mn:MN CN
+lv:LV`;
+let LG="en";const L2=(a,b)=>LG=="tr"?b:a,bn=b=>LG=="tr"?(BRTR[b]||b):b,mkDN=l=>{try{return new Intl.DisplayNames([l],{type:"region"})}catch(e){return null}};let DN=mkDN("en");const LC={},CL={},NAMES={};
+ISO.split("\n").forEach(l=>{const [k,v]=l.split(":");LC[k]=v.split(" ");LC[k].forEach(c=>(CL[c]=CL[c]||[]).push(byId[k]))});
+for(const c in CL)CL[c].sort((a,b)=>b.sp-a.sp);
+// most spoken language per country where it differs from the global ranking ("f:xx" = language not on the map, colored by its family)
+const DOMS={};"IN:hi PK:ur NG:ha GH:f:nc KE:sw UG:f:nc ZA:zu ZW:sn ZM:ny MW:ny TZ:sw PH:tl BE:nl CH:de LU:de CD:f:nc CI:f:nc SN:wo GM:wo ML:f:nc BF:f:nc NE:ha TG:f:nc BJ:f:nc MG:mg CM:f:nc GA:f:nc CG:f:nc DJ:so BI:f:nc RW:f:nc GN:f:nc MZ:f:nc TL:f:an PY:gn KZ:kk KG:f:tk UA:uk MD:ro MY:ms LK:f:ie CY:el GE:ka SK:cs MN:mn LA:lo FI:fi PL:pl SO:so BW:tn CF:sg KM:zdj ER:ti NA:f:nc LR:f:nc SL:f:nc SC:fr SS:ar PG:tpi GF:gcr SR:srn XS:so XC:tr LV:lv".split(" ").forEach(s=>{const i=s.indexOf(":");DOMS[s.slice(0,i)]=s.slice(i+1)});
+for(const a in DOMS){const v=DOMS[a],X=CL[a];if(X&&!v.startsWith("f:")){const i=X.findIndex(l=>l.id==v);if(i>0)X.unshift(...X.splice(i,1))}}
+function domFam(a){const v=DOMS[a];if(v)return v.startsWith("f:")?v.slice(2):byId[v].fam;const X=CL[a];return X?X[0].fam:null}
+function cname(c){if(c=="XC")return L2("Northern Cyprus","Kuzey Kıbrıs");try{if(c.length==2){const r=DN.of(c);if(r&&r!=c)return r}}catch(e){}return NAMES[c]||c}
+const HG=document.getElementById("hint").textContent,HGL="Tap a country · drag to rotate · scroll or pinch to zoom";
+let view="graph",gp=false,gsel=null,backC=null,hl=null,GB=null,hlTap=false;
+function gpaint(){if(gp&&GB)GB.paint()}
+function endHL(){hlTap=false;hl=null;gpaint();document.getElementById("hint").textContent=hintTxt()}
+addEventListener("click",()=>{if(hlTap)endHL()},true);
+function initGlobe(){
+const $=id=>document.getElementById(id),TW=2048,TH=1024,ROUNDS=10,PTS=[100,60,30],PI=Math.PI;
+const SKIP=new Set(['ATA','ATF','FLK','GUF','PRI','NCL','PSE','ESH','-99']);
+let C=[],pool=[],states=new Map(),goal=null;const KEY=[],IDX={};
+const tex=document.createElement('canvas');tex.width=TW;tex.height=TH;const ctx=tex.getContext('2d');
+const idc=document.createElement('canvas');idc.width=TW;idc.height=TH;const ictx=idc.getContext('2d',{willReadFrequently:true});
+function build(){
+  const T=Datamap.prototype.worldTopo,[sx,sy]=T.transform.scale,[tx,ty]=T.transform.translate;
+  const arcs=T.arcs.map(a=>{let x=0,y=0;return a.map(p=>[(x+=p[0])*sx+tx,(y+=p[1])*sy+ty])});
+  const ring=ix=>{let o=[];for(const i of ix){const a=i<0?arcs[~i].slice().reverse():arcs[i];o=o.concat(o.length?a.slice(1):a)}return o};
+  T.objects.world.geometries.forEach(g=>{
+    if(g.id==='ATA')return;
+    const polys=g.type==='Polygon'?[g.arcs]:g.arcs,path=new Path2D(),vs=[];let best=null,area=0;
+    for(const poly of polys)poly.forEach((r,ri)=>{
+      const pts=ring(r);let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;
+      const xs=[],ys=[];let off=0,prev=null;
+      pts.forEach(p=>{let x=(p[0]+180)/360*TW+off;if(prev!==null){if(x-prev>TW/2){off-=TW;x-=TW}else if(prev-x>TW/2){off+=TW;x+=TW}}prev=x;xs.push(x);ys.push((90-p[1])/180*TH);
+        const lo=p[0]*PI/180,la=p[1]*PI/180;vs.push(Math.cos(la)*Math.cos(lo),Math.cos(la)*Math.sin(lo),Math.sin(la));
+        const lon=x/TW*360-180;x0=Math.min(x0,lon);x1=Math.max(x1,lon);y0=Math.min(y0,p[1]);y1=Math.max(y1,p[1])});
+      for(const o of [-TW,0,TW]){xs.forEach((x,k)=>k?path.lineTo(x+o,ys[k]):path.moveTo(x+o,ys[k]));path.closePath()}
+      if(ri===0){const a=(x1-x0)*(y1-y0);area+=a;if(!best||a>best.a)best={a,lon:(x0+x1)/2,lat:(y0+y1)/2}}
+    });
+    const i=C.length,n=i+1;
+    C.push({id:g.id,name:g.properties.name,path,v:new Float32Array(vs),lon:best.lon,lat:best.lat,col:'hsl('+(150+(i*37)%50)+',34%,'+(26+(i*13)%11)+'%)'});
+    ictx.fillStyle='rgb('+(n&255)+','+(n>>8)+',0)';ictx.fill(path,'evenodd');
+    if(!SKIP.has(g.id)&&area>=1.5)pool.push(i);
+  });
+}
+const A2=Object.fromEntries('AFGAF AGOAO ALBAL AREAE ARGAR ARMAM AUSAU AUTAT AZEAZ BDIBI BELBE BENBJ BFABF BGDBD BGRBG BHSBS BIHBA BLRBY BLZBZ BOLBO BRABR BRNBN BTNBT BWABW CAFCF CANCA CHECH CHLCL CHNCN CIVCI CMRCM CODCD COGCG COLCO CRICR CUBCU CYPCY CZECZ DEUDE DJIDJ DNKDK DOMDO DZADZ ECUEC EGYEG ERIER ESPES ESTEE ETHET FINFI FJIFJ FRAFR GABGA GBRGB GEOGE GHAGH GINGN GMBGM GNBGW GNQGQ GRCGR GRLGL GTMGT GUYGY HNDHN HRVHR HTIHT HUNHU IDNID INDIN IRLIE IRNIR IRQIQ ISLIS ISRIL ITAIT JAMJM JORJO JPNJP KAZKZ KENKE KGZKG KHMKH KORKR KWTKW LAOLA LBNLB LBRLR LBYLY LKALK LSOLS LTULT LUXLU LVALV MARMA MDAMD MDGMG MEXMX MKDMK MLIML MMRMM MNEME MNGMN MOZMZ MRTMR MWIMW MYSMY NAMNA NERNE NGANG NICNI NLDNL NORNO NPLNP NZLNZ OMNOM PAKPK PANPA PERPE PHLPH PNGPG POLPL PRKKP PRTPT PRYPY QATQA ROURO RUSRU RWARW SAUSA SDNSD SSDSS SENSN SLBSB SLESL SLVSV SRBRS SURSR SVKSK SVNSI SWESE SWZSZ SYRSY TCDTD TGOTG THATH TJKTJ TKMTM TLSTL TTOTT TUNTN TURTR TWNTW TZATZ UGAUG UKRUA URYUY USAUS UZBUZ VENVE VNMVN VUTVU YEMYE ZAFZA ZMBZM ZWEZW'.split(' ').map(x=>[x.slice(0,3),x.slice(3)]));
+const cv=$('gc'),R=new THREE.WebGLRenderer({canvas:cv,antialias:true});R.setPixelRatio(Math.min(devicePixelRatio,2));
+const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(45,1,.1,100);
+const texture=new THREE.CanvasTexture(tex);texture.anisotropy=4;
+scene.add(new THREE.AmbientLight(0xffffff,.75));const sun=new THREE.DirectionalLight(0xffffff,.65);sun.position.set(-3,3,5);scene.add(sun);
+const pitch=new THREE.Group(),yaw=new THREE.Group(),globe=new THREE.Mesh(new THREE.SphereGeometry(1,96,64),new THREE.MeshLambertMaterial({map:texture}));
+yaw.add(globe);pitch.add(yaw);scene.add(pitch);yaw.rotation.y=-PI/2;
+const halo=new THREE.Mesh(new THREE.SphereGeometry(1.06,48,32),new THREE.MeshBasicMaterial({color:0x4aa8ff,transparent:true,opacity:.12,side:THREE.BackSide}));scene.add(halo);
+const sp=[];for(let i=0;i<500;i++){const v=new THREE.Vector3(Math.random()-.5,Math.random()-.5,Math.random()-.5).normalize().multiplyScalar(30);sp.push(v.x,v.y,v.z)}
+const sg=new THREE.BufferGeometry();sg.setAttribute('position',new THREE.Float32BufferAttribute(sp,3));scene.add(new THREE.Points(sg,new THREE.PointsMaterial({color:0xffffff,size:.08})));
+let base=3.2,dist=3.2;
+function fit(){R.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();base=Math.max(3,2.75/Math.min(1,cam.aspect));dist=Math.min(Math.max(dist,1.5),base*1.4)}
+addEventListener('resize',fit);
+function resetView(){dist=base;faceTo(20,25)}
+function faceTo(lon,lat){goal={y:-PI/2-lon*PI/180,x:Math.max(-1.2,Math.min(1.2,lat*PI/180))}}
+const ptrs=new Map(),vel={x:0,y:0};let pinch=0;
+const pd=()=>{const a=[...ptrs.values()];return Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y)};
+cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY,m:0});goal=null;vel.x=vel.y=0;if(ptrs.size===2)pinch=pd()});
+cv.addEventListener('pointermove',e=>{const p=ptrs.get(e.pointerId);if(!p)return;const dx=e.clientX-p.x,dy=e.clientY-p.y;p.m+=Math.abs(dx)+Math.abs(dy);p.x=e.clientX;p.y=e.clientY;
+  if(ptrs.size===1){const k=.0042*(dist-1)/2.2;vel.x=dx*k;vel.y=dy*k;yaw.rotation.y+=vel.x;pitch.rotation.x=Math.max(-1.25,Math.min(1.25,pitch.rotation.x+vel.y))}
+  else if(ptrs.size===2){const n=pd();dist=Math.min(Math.max(dist*pinch/n,1.5),base*1.4);pinch=n}});
+const up=e=>{const p=ptrs.get(e.pointerId);if(p&&p.m<8&&ptrs.size===1&&e.type==='pointerup')pick(e.clientX,e.clientY);ptrs.delete(e.pointerId)};
+cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
+cv.addEventListener('wheel',e=>{e.preventDefault();dist=Math.min(Math.max(dist*(1+Math.sign(e.deltaY)*.1),1.5),base*1.4)},{passive:false});
+const ray=new THREE.Raycaster(),nd=new THREE.Vector2();
+function lookup(cx,cy){
+  nd.set(cx/innerWidth*2-1,-(cy/innerHeight)*2+1);ray.setFromCamera(nd,cam);const h=ray.intersectObject(globe)[0];if(!h)return -2;
+  const px=Math.min(TW-3,Math.max(2,Math.floor(h.uv.x*TW))),py=Math.min(TH-3,Math.max(2,Math.floor((1-h.uv.y)*TH))),d=ictx.getImageData(px-2,py-2,5,5).data;
+  for(let r=0;r<=2;r++)for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++){if(Math.max(Math.abs(dx),Math.abs(dy))!==r)continue;
+    const o=((dy+2)*5+dx+2)*4;if(d[o+3]!==255)continue;const v=d[o]+(d[o+1]<<8);if(v>0&&v<=C.length)return v-1}
+  return -1;
+}
+const fillOf=i=>{const a=KEY[i],f=domFam(a);if(!f)return"#16304f";if((hl&&!hl.has(a))||hidden.has(f))return"#12243b";return FAM[f][1]};
+function draw(){ctx.fillStyle="#0b2142";ctx.fillRect(0,0,TW,TH);ctx.strokeStyle="rgba(120,170,230,.16)";ctx.lineWidth=1;ctx.beginPath();for(let i=1;i<12;i++){const x=i*TW/12;ctx.moveTo(x,0);ctx.lineTo(x,TH)}for(let i=1;i<6;i++){const y=i*TH/6;ctx.moveTo(0,y);ctx.lineTo(TW,y)}ctx.stroke();ctx.strokeStyle="#07142a";ctx.lineWidth=1.3;C.forEach((c,i)=>{const s=states.get(i);ctx.fillStyle=s=="sel"?"#ffe97a":s=="hl"?"#ffc14d":fillOf(i);ctx.fill(c.path,"evenodd");ctx.stroke(c.path)});texture.needsUpdate=true}
+function pick(x,y){if(hlTap){endHL();return}const i=lookup(x,y);if(i===-2)return;if(i===-1){select(null);return}showCountry(KEY[i])}
+function focus(k){const i=IDX[k];if(i==null)return;dist=Math.min(dist,base*.8);faceTo(C[i].lon,C[i].lat)}
+const clock=new THREE.Clock();
+function loop(){requestAnimationFrame(loop);if(view!="globe")return;const dt=Math.min(clock.getDelta(),.05);if(goal){const dy=((goal.y-yaw.rotation.y+PI*3)%(2*PI))-PI;yaw.rotation.y+=dy*Math.min(1,dt*4);pitch.rotation.x+=(goal.x-pitch.rotation.x)*Math.min(1,dt*4);if(Math.abs(dy)<.002)goal=null}else if(!ptrs.size){yaw.rotation.y+=vel.x;pitch.rotation.x=Math.max(-1.25,Math.min(1.25,pitch.rotation.x+vel.y));vel.x*=.93;vel.y*=.93;if(!gsel&&Math.abs(vel.x)<.0005)yaw.rotation.y+=dt*.12}cam.position.z+=(dist-cam.position.z)*Math.min(1,dt*8);cam.lookAt(0,0,0);R.render(scene,cam)}
+build();C.forEach((c,i)=>{const k=A2[c.id]||({SOM:"SO",KOS:"XK",GUF:"GF",FLK:"FK",PSE:"PS",ESH:"EH",PRI:"PR",NCL:"NC",ATF:"TF"})[c.id]||({Kosovo:"XK",Somaliland:"XS","N. Cyprus":"XC"})[c.name]||c.id+c.name;KEY[i]=k;IDX[k]=i;NAMES[k]=c.name});
+fit();dist=base;pitch.rotation.x=.4;cam.position.z=dist;faceTo(20,25);
+GB={has:k=>IDX[k]!=null,paint(){states.clear();if(hl)for(const k of hl)if(IDX[k]!=null)states.set(IDX[k],"hl");if(gsel&&IDX[gsel]!=null)states.set(IDX[gsel],"sel");draw()},focus,fit};
+GB.paint();loop();
+}
+function countryList(){const cs=Object.keys(CL).sort((a,b)=>cname(a).localeCompare(cname(b))),pc=document.getElementById("pc");document.getElementById("panel").style.display="block";pc.innerHTML=`<h2>${L2("Countries","Ülkeler")}</h2><div class="sub">${L2("The globe could not load, so pick a country instead.","Küre yüklenemedi, bunun yerine bir ülke seçin.")}</div><div class="tags">${cs.map(c=>`<button class="tag btn" data-c="${c}">${cname(c)}</button>`).join("")}</div>`;pc.querySelectorAll("[data-c]").forEach(b=>b.onclick=()=>showCountry(b.dataset.c))}
+function buildGlobe(){
+  if(typeof Datamap=="undefined"||!Datamap.prototype.worldTopo||typeof THREE=="undefined"){countryList();return}
+  try{initGlobe();gp=true}catch(e){console.error(e);countryList()}
+}
+function showCountry(c){
+  sel=null;paint();hl=null;backC=null;gsel=c;gpaint();if(GB)GB.focus(c);
+  const L=CL[c]||[],pc=document.getElementById("pc");
+  if(L.length==1){select(L[0],false);gsel=c;gpaint();return}
+  document.getElementById("panel").style.display="block";
+  if(!L.length){pc.innerHTML=`<h2>${cname(c)}</h2><div class="sub">${L2(`None of the ${langs.length} languages on this map are linked to this country yet.`,`Haritadaki ${langs.length} dilden hiçbiri henüz bu ülkeyle ilişkilendirilmedi.`)}</div>`;return}
+  pc.innerHTML=`<h2>${cname(c)}</h2><div class="sub">${L2(`${L.length} languages from this map are spoken here. Choose one.`,`Haritadaki ${L.length} dil burada konuşuluyor. Birini seçin.`)}</div><div class="cl">${L.map(l=>`<button class="tag btn" data-id="${l.id}" style="border-left:4px solid ${col(l)}"><span>${l.name}</span><span style="color:var(--muted)">${fmt(l.sp)}</span></button>`).join("")}</div>`;
+  pc.querySelectorAll("[data-id]").forEach(b=>b.onclick=()=>select(byId[b.dataset.id],false,c));
+}
+function setView(v){hlTap=false;view=v;document.getElementById("svg").style.display=v=="graph"?"block":"none";document.getElementById("gc").style.display=v=="globe"?"block":"none";document.body.classList.toggle("gl",v=="globe");document.querySelectorAll(".seg button").forEach(b=>b.classList.toggle("on",b.dataset.v==v));document.getElementById("hint").textContent=hintTxt();select(null);if(v=="globe"&&!gp)buildGlobe()}
+function showOnGlobe(n){setView("globe");hl=new Set(LC[n.id]);hlTap=true;gpaint();document.getElementById("hint").textContent=n.name+" · "+L2("tap anywhere to continue","devam etmek için herhangi bir yere dokunun");if(GB)for(const x of LC[n.id])if(GB.has(x)){GB.focus(x);break}}
+document.querySelectorAll(".seg button").forEach(b=>b.onclick=()=>setView(b.dataset.v));
+
+// ---------- Turkish ----------
+const FAM_EN={};for(const k in FAM)FAM_EN[k]=FAM[k][0];
+const FAMTR={ie:"Hint-Avrupa",st:"Çin-Tibet",aa:"Afro-Asya",nc:"Nijer-Kongo",an:"Avustronezya",dr:"Dravid",tk:"Türk dilleri",ja:"Japon dilleri",ko:"Kore dilleri",ur:"Ural dilleri",ao:"Avustroasya",ta:"Tay-Kadai",ot:"İzole ve diğer diller",cr:"Kreol dilleri",mo:"Moğol dilleri"};
+const BRTR={Germanic:"Cermen",Romance:"Roman",Slavic:"Slav",Hellenic:"Helen","Indo-Aryan":"Hint-Aryan",Iranian:"İran",Celtic:"Kelt",Armenian:"Ermeni",Albanian:"Arnavut",Sinitic:"Çin","Tibeto-Burman":"Tibet-Birman",Semitic:"Sami",Chadic:"Çad",Cushitic:"Kuşit",Berber:"Berberi",Bantu:"Bantu","Volta-Niger":"Volta-Nijer","Malayo-Polynesian":"Malayo-Polinezya",Dravidian:"Dravid",Oghuz:"Oğuz",Karluk:"Karluk",Kipchak:"Kıpçak",Ugric:"Ugor",Finnic:"Fin",Tai:"Tay",Kartvelian:"Kartvel",Andean:"And",Tupian:"Tupi","Uto-Aztecan":"Uto-Aztek","Na-Dené":"Na-Dene",Ubangian:"Ubangi",Senegambian:"Senegambiya","English-based":"İngilizce tabanlı","French-based":"Fransızca tabanlı",Baltic:"Baltık"};
+const PLTR={"Hello":"Merhaba","How are you?":"Nasılsın?","Thank you":"Teşekkürler"};
+const HG_TR="Bir dile dokunun · taşımak için sürükleyin · yakınlaştırmak için kıstırın veya kaydırın",HGL_TR="Bir ülkeye dokunun · döndürmek için sürükleyin · yakınlaştırmak için kıstırın veya kaydırın";
+const hintTxt=()=>view=="graph"?(LG=="tr"?HG_TR:HG):(LG=="tr"?HGL_TR:HGL);
+const TRD={};`lv|Letonca|Litvanca ile birlikte hayatta kalan yalnızca iki Baltık dilinden biridir.
+mn|Moğolca|Dikey satırlarla yazılan kendine özgü geleneksel bir yazısı vardır; Moğolistan bugün Kiril kullanır, İç Moğolistan ise eski yazıyı korur.
+tpi|Tok Pisin|800’den fazla dilin konuşulduğu Papua Yeni Gine’nin İngilizce tabanlı kreol ulusal dilidir; adı “talk pidgin”den gelir.
+gcr|Fransız Guyanası Kreolü|Fransız Guyanası’nda Fransızca ile birlikte günlük yaşamın ortak dili olan Fransızca tabanlı bir kreoldur.
+srn|Sranan Tongo|Surinam’ın günlük ortak dilidir; adı “Surinam dili” anlamına gelir.
+tn|Tswana dili|Botsvana’nın ulusal dilidir; ülkenin para birimi “pula”, dildeki “yağmur” sözcüğünden gelir.
+sg|Sangoca|Ngbandi’ye dayalı bir ticaret dilidir; Orta Afrika Cumhuriyeti’nin ulusal dilidir ve çoğu kişi onu ikinci dil olarak konuşur.
+zdj|Komorca|Svahili ile yakından akrabadır ve geleneksel olarak Arap harfleriyle yazılmıştır.
+ti|Tigrinya dili|Amharca ile ortak olan Geez yazısıyla yazılır.
+wo|Volofça|Senegal’in günlük ortak dilidir; etnik kökene bakılmaksızın halkın çoğu tarafından konuşulur.
+ny|Çewa dili|Malavi’de Çiçeva, Zambiya’da Nyanja olarak bilinir; Malavi’nin ulusal dilidir.
+af|Afrikaanca|En genç Germen dillerinden biridir; Güney Afrika’da Felemenkçeden doğmuştur.
+bg|Bulgarca|Kiril alfabesiyle yazılır; çoğu Slav dilinin aksine isim hâlleri yoktur ve belirtme eki sözcüğün sonuna eklenir.
+en|İngilizce|İkinci dil konuşurları da sayıldığında dünyada en çok konuşulan dildir.
+de|Almanca|Tüm isimler büyük harfle yazılır ve çok uzun birleşik sözcükler kurulabilir.
+nl|Felemenkçe|Afrikaans, 17. yüzyıl Felemenkçesinden doğmuştur ve onunla yakından akrabadır.
+sv|İsveççe|Perde vurgusu kullanır; bu da sözcüklere müzikal bir ezgi verir.
+da|Danca|Sayıları yirmilerle sayar: elli, “yarım üçüncü kere yirmi” anlamına gelen “halvtreds”tir.
+no|Norveççe|Bokmål ve Nynorsk adında iki resmî yazı standardı vardır; Danca ve İsveççe konuşanlarca büyük oranda anlaşılır.
+es|İspanyolca|20’den fazla ülkede resmîdir ve ana dili olarak en çok konuşulan Roman dilidir.
+pt|Portekizce|Konuşurlarının çoğu, Avrupa’daki kökeninden çok uzakta, Brezilya’da yaşar.
+fr|Fransızca|29 ülkede resmîdir; en hızlı büyüdüğü yer Afrika’dır.
+it|İtalyanca|Sözcük dağarcığı bakımından Latince’nin en yakın büyük torunudur.
+ro|Romence|Slav komşularla çevrili bir Roman dilidir ve Slav kökenli pek çok sözcük içerir.
+ru|Rusça|Kiril alfabesiyle yazılır; eski Sovyet ülkelerinde yaygın bir ikinci dildir.
+pl|Lehçe|“chrząszcz” gibi ünsüz öbekleriyle ünlüdür.
+uk|Ukraynaca|Sözcük dağarcığı en çok Belarusça ve Lehçeye yakındır.
+cs|Çekçe|İngilizceye “robot” sözcüğünü vermiştir.
+sh|Sırp-Hırvat dili|Hem Latin hem Kiril harfleriyle yazılan, karşılıklı anlaşılabilen tek bir dildir.
+el|Yunanca|Kendi alfabesiyle yaklaşık 3.400 yıldır belgelenmiştir.
+hi|Hintçe|Dil bilgisi Urduca ile ortaktır; konuşulduğunda ikisi neredeyse aynıdır.
+ur|Urduca|Arap-Fars alfabesiyle yazılır ve Farsça kökenli sözcüklerle zengindir.
+bn|Bengalce|Bangladeş’teki 1952 dil hareketi, Uluslararası Anadil Günü olarak anılır.
+pa|Pencapça|Ses perdesi ayrımı olan çok az Hint-Avrupa dilinden biridir.
+mr|Marathi|Devanagari ile yazılır; 800 yılı aşkın bir edebî geleneği vardır.
+fa|Farsça|Orta ve Güney Asya’daki pek çok sarayın ortak dili olmuştur.
+ps|Peştuca|Ergatif dil bilgisine ve zengin bir sözlü şiir geleneğine sahiptir.
+ku|Kürtçe|Tek bir devleti olmadan dört ülkeye yayılmış bir lehçe sürekliliğidir.
+ga|İrlandaca|İrlanda’nın birinci resmî dilidir; her gün 200.000’den az kişi konuşur.
+cy|Galce|Konuşur sayısı artan az sayıdaki Kelt dilinden biridir.
+hy|Ermenice|Kendi alfabesi 405 yılında oluşturulmuştur.
+sq|Arnavutça|Hint-Avrupa ailesinde yakın akrabası olmayan kendi dalını oluşturur.
+zh|Mandarin Çincesi|Ana dili olarak en çok konuşulan dildir; binlerce karakterle yazılır.
+yue|Kantonca|Altı ila dokuz ton vardır ve Hong Kong’da canlı bir yazı biçimi bulunur.
+my|Birmanca|Hint yazılarından türemiş yuvarlak hatlı bir alfabeyle yazılır.
+bo|Tibetçe|Bölgenin en eski yazı geleneklerinden birini korur.
+ar|Arapça|Konuşma biçimleri o kadar farklıdır ki çoğu zaman karşılıklı anlaşılamaz.
+he|İbranice|19. yüzyıl sonunda günlük konuşma dili olarak yeniden canlandırılmıştır.
+am|Amharca|Her simgenin bir ünsüz-ünlü çifti olduğu Geez yazısını kullanır.
+ha|Hausaca|Batı Afrika’nın başlıca ticaret dilidir; uzun süre Arap harfleriyle yazılmıştır.
+so|Somalice|Güçlü bir sözlü şiir geleneği vardır; 1972’den beri Latin harfleriyle yazılır.
+zgh|Tamazigt (Berberice)|Kadim Tifinag yazısıyla yazılır.
+sw|Svahili|Bantu dil bilgisi ve çok sayıda Arapça alıntıyla Doğu Afrika’nın ortak dilidir.
+yo|Yorubaca|Tonlu bir dildir ve zengin bir övgü şiiri geleneği vardır.
+ig|İgbo dili|Tonludur; ünlü uyumu sözcük biçimlerini belirler.
+zu|Zulu dili|Komşu Khoisan dillerinden alınmış tıkırtı ünsüzleri içerir.
+sn|Şona dili|Mbira müziği ve isim sınıfları sistemiyle tanınır.
+id|Endonezce|270 milyondan fazla kişinin ulusal dil olarak kullandığı, Malayca’nın standartlaştırılmış biçimidir.
+ms|Malayca|Güneydoğu Asya limanlarının tarihî ortak ticaret dilidir.
+tl|Tagalogca|Filipince’nin temelidir; çok sayıda İspanyolca alıntı içerir.
+jv|Cava dili|Konuşma düzeyleri, dinleyenin toplumsal konumuna göre değişir.
+mg|Malgaşça|En yakın akrabaları, Hint Okyanusu’nun ötesinde 7.000 km uzaktaki Borneo’dadır.
+ta|Tamilce|2.000 yılı aşkın edebiyatı olan klasik bir dildir.
+te|Telugu dili|Sözcüklerin neredeyse tamamı ünlüyle biter; bu da ona belirgin bir ses verir.
+kn|Kannada dili|Hindistan’ın en eski edebî geleneklerinden birine sahiptir.
+ml|Malayalamca|Yaklaşık 50 harfle dünyanın en büyük alfabelerinden birine sahiptir.
+tr|Türkçe|Eklemelidir: tek bir sözcük, bütün bir cümlenin anlamını taşıyabilir.
+az|Azerbaycan Türkçesi|İran’daki konuşur sayısı, Azerbaycan’dakinden fazladır.
+uz|Özbekçe|20. yüzyılda Arap, Latin ve Kiril yazıları arasında geçiş yapmıştır.
+kk|Kazakça|Kiril alfabesinden Latin alfabesine geçmektedir.
+tk|Türkmence|Türkmenistan’ın resmî dilidir; 1991’den sonra Kiril’den Latin alfabesine geçmiştir.
+ja|Japonca|Üç yazı sistemini birlikte kullanır: kanji, hiragana ve katakana.
+ko|Korece|1443’te icat edilen Hangul, kolay öğrenilmek üzere tasarlanmış bir ses alfabesidir.
+hu|Macarca|Yaklaşık 18 hâli vardır ve dil bilgisel cinsiyeti yoktur.
+fi|Fince|15 hâli vardır ve yazımı sese uygundur.
+et|Estonca|Fince’ye yakındır; üç ayrı ünlü uzunluğu vardır.
+vi|Vietnamca|Altı tonu vardır ve misyonerlerin geliştirdiği Latin alfabesiyle yazılır.
+km|Kmerce|74 simgeyle dünyanın en büyük alfabelerinden birini kullanır.
+th|Tayca|Beş tonlu bir dildir ve kendine özgü bir alfabesi vardır.
+lo|Laoca|Tayca ile bir ölçüde karşılıklı anlaşılabilir.
+eu|Baskça|Dil izolesidir: yaşayan hiçbir başka dille akraba değildir.
+ka|Gürcüce|33 harfli, kendine özgü bir alfabesi vardır.
+qu|Keçuace|İnka İmparatorluğu’nun dilidir ve And Dağları boyunca konuşulur.
+gn|Guaranice|Paraguay’ın resmî dillerinden biridir ve nüfusun çoğu tarafından konuşulur.
+nah|Nahuatl dili|İngilizceye “çikolata”, “domates” ve “avokado” sözcüklerini vermiştir.
+nv|Navajo dili|II. Dünya Savaşı’nda Deniz Piyadelerinin şifre konuşmacıları, bozulmamış bir şifre olarak kullanmıştır.`.split("\n").forEach(l=>{const [c,a,b]=l.split("|");TRD[c]=[a,b]});
+function setLang(l){
+  LG=l;try{localStorage.setItem("lx_lang",l)}catch(e){}
+  DN=mkDN(l);document.documentElement.lang=l;const tr=l=="tr";
+  for(const k in FAM)FAM[k][0]=tr?FAMTR[k]:FAM_EN[k];
+  nodes.forEach(n=>{if(n.type=="lang"){if(!n.en){n.en=n.name;n.enf=n.fact}const x=TRD[n.id];n.name=tr&&x?x[0]:n.en;n.fact=tr&&x?x[1]:n.enf}else if(n.type=="br")n.name=bn(n.key);else n.name=FAM[n.fam][0]});
+  lab.text(d=>d.name);
+  [...leg.children].forEach((c,i)=>c.lastChild.textContent=FAM[Object.keys(FAM)[i]][0]);
+  document.title=document.querySelector("h1").textContent=tr?"Dil Gezgini":"Language Explorer";
+  q.placeholder=tr?"Bir dil ara…":"Search a language…";
+  const sb=document.querySelectorAll(".seg button");sb[0].textContent=tr?"Ağ":"Graph";sb[1].textContent=tr?"Küre":"Globe";
+  document.getElementById("hint").textContent=hintTxt();
+  document.querySelectorAll(".lseg button").forEach(b=>b.classList.toggle("on",b.dataset.l==l));
+  if(sel){const g0=gsel,b0=backC;select(sel,false,b0);gsel=g0;gpaint()}else if(gsel)showCountry(gsel);
+}
+document.querySelectorAll(".lseg button").forEach(b=>b.onclick=()=>setLang(b.dataset.l));
+try{if(localStorage.getItem("lx_lang")=="tr")setLang("tr")}catch(e){}
+paint();
+</script>
+</body>
+</html>

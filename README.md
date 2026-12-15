@@ -116,4 +116,6 @@ Any recent browser with SVG, WebGL and Pointer Events support (Chrome, Edge, Fir
 
 ## License
 
-Add your preferred license here (for example MIT).
+Licensed under the [Apache License, Version 2.0](LICENSE).
+
+Copyright 2026 Nazım Dugan
